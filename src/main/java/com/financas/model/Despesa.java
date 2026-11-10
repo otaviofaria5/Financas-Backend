@@ -2,15 +2,11 @@ package com.financas.model;
 
 import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 import java.math.BigDecimal;
 
 @Entity
 @Table(name = "despesas")
-@Getter @Setter @NoArgsConstructor
 public class Despesa {
 
     @Id
@@ -64,4 +60,103 @@ public class Despesa {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private StatusDespesa status = StatusDespesa.PENDENTE;
+
+    public Despesa() {
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public String getDescricao() {
+        return descricao;
+    }
+
+    public void setDescricao(String descricao) {
+        this.descricao = descricao;
+    }
+
+    public Categoria getCategoria() {
+        return categoria;
+    }
+
+    public void setCategoria(Categoria categoria) {
+        this.categoria = categoria;
+    }
+
+    public BigDecimal getValorTotal() {
+        return valorTotal;
+    }
+
+    public void setValorTotal(BigDecimal valorTotal) {
+        this.valorTotal = valorTotal;
+    }
+
+    public String getMesReferencia() {
+        return mesReferencia;
+    }
+
+    public void setMesReferencia(String mesReferencia) {
+        this.mesReferencia = mesReferencia;
+    }
+
+    public Pessoa getPagador() {
+        return pagador;
+    }
+
+    public void setPagador(Pessoa pagador) {
+        this.pagador = pagador;
+    }
+
+    public Pessoa getParticipante() {
+        return participante;
+    }
+
+    public void setParticipante(Pessoa participante) {
+        this.participante = participante;
+    }
+
+    public BigDecimal getPercentualPagador() {
+        return percentualPagador;
+    }
+
+    public void setPercentualPagador(BigDecimal percentualPagador) {
+        this.percentualPagador = percentualPagador;
+    }
+
+    public BigDecimal getPercentualParticipante() {
+        return percentualParticipante;
+    }
+
+    public void setPercentualParticipante(BigDecimal percentualParticipante) {
+        this.percentualParticipante = percentualParticipante;
+    }
+
+    public BigDecimal getValorPagador() {
+        return valorPagador;
+    }
+
+    public void setValorPagador(BigDecimal valorPagador) {
+        this.valorPagador = valorPagador;
+    }
+
+    public BigDecimal getValorParticipante() {
+        return valorParticipante;
+    }
+
+    public void setValorParticipante(BigDecimal valorParticipante) {
+        this.valorParticipante = valorParticipante;
+    }
+
+    public StatusDespesa getStatus() {
+        return status;
+    }
+
+    public void setStatus(StatusDespesa status) {
+        this.status = status;
+    }
 }

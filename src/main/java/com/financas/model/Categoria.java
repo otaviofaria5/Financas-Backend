@@ -2,16 +2,9 @@ package com.financas.model;
 
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 @Entity
 @Table(name = "categorias")
-@Getter
-@Setter
-@NoArgsConstructor
-
 public class Categoria {
 
     @Id
@@ -21,5 +14,24 @@ public class Categoria {
     @NotBlank(message = "O nome da categoria é obrigatório")
     @Column(nullable = false)
     private String nome;
+
+    public Categoria() {
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public String getNome() {
+        return nome;
+    }
+
+    public void setNome(String nome) {
+        this.nome = nome;
+    }
 
 }
