@@ -11,7 +11,6 @@ import jakarta.validation.constraints.NotBlank;
 
 @Entity
 @Table(name = "pessoas")
-@SuppressWarnings("JpaDataSourceORMInspection")
 public class Pessoa {
 
     @Id
