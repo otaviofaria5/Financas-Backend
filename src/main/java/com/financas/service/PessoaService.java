@@ -1,8 +1,10 @@
 package com.financas.service;
 
 import com.financas.model.Pessoa;
+import com.financas.model.Usuario;
 import com.financas.repository.DespesaRepository;
 import com.financas.repository.PessoaRepository;
+import com.financas.security.UsuarioLogado;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -21,16 +23,19 @@ public class PessoaService {
     }
 
     public List<Pessoa> listar() {
-        return pessoaRepository.findAll();
+        Usuario usuario = UsuarioLogado.get();
+        return pessoaRepository.findByUsuarioId(usuario.getId());
     }
 
     public Pessoa criar(Pessoa pessoa) {
         pessoa.setId(null);
+        pessoa.setUsuario(UsuarioLogado.get());
         return pessoaRepository.save(pessoa);
     }
 
     public Pessoa atualizar(Long id, Pessoa dados) {
-        Pessoa pessoa = pessoaRepository.findById(id)
+        Usuario usuario = UsuarioLogado.get();
+        Pessoa pessoa = pessoaRepository.findByIdAndUsuarioId(id, usuario.getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pessoa não encontrada"));
         pessoa.setNome(dados.getNome());
         pessoa.setEmail(dados.getEmail());
@@ -38,12 +43,12 @@ public class PessoaService {
     }
 
     public void remover(Long id) {
-        if (!pessoaRepository.existsById(id)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Pessoa não encontrada");
-        }
-        if (despesaRepository.existsByPagadorIdOrParticipanteId(id, id)) {
+        Usuario usuario = UsuarioLogado.get();
+        Pessoa pessoa = pessoaRepository.findByIdAndUsuarioId(id, usuario.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pessoa não encontrada"));
+        if (despesaRepository.existsByPagadorIdOrParticipanteId(pessoa.getId(), pessoa.getId())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Pessoa tem despesas vinculadas");
         }
-        pessoaRepository.deleteById(id);
+        pessoaRepository.delete(pessoa);
     }
 }

@@ -13,7 +13,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/despesas")
-@CrossOrigin(origins = "*")
 @Tag(name = "Despesas")
 public class DespesaController {
 
