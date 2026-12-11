@@ -1,5 +1,6 @@
 package com.financas.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 
@@ -14,6 +15,11 @@ public class Categoria {
     @NotBlank(message = "O nome da categoria é obrigatório")
     @Column(nullable = false)
     private String nome;
+
+    @JsonIgnore
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "usuario_id", nullable = false)
+    private Usuario usuario;
 
     public Categoria() {
     }
@@ -32,6 +38,14 @@ public class Categoria {
 
     public void setNome(String nome) {
         this.nome = nome;
+    }
+
+    public Usuario getUsuario() {
+        return usuario;
+    }
+
+    public void setUsuario(Usuario usuario) {
+        this.usuario = usuario;
     }
 
 }

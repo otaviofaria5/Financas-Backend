@@ -7,9 +7,11 @@ import com.financas.model.Categoria;
 import com.financas.model.Despesa;
 import com.financas.model.Pessoa;
 import com.financas.model.StatusDespesa;
+import com.financas.model.Usuario;
 import com.financas.repository.CategoriaRepository;
 import com.financas.repository.DespesaRepository;
 import com.financas.repository.PessoaRepository;
+import com.financas.security.UsuarioLogado;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -37,35 +39,40 @@ public class DespesaService {
     }
 
     public List<Despesa> listar(String mesReferencia) {
+        Long usuarioId = UsuarioLogado.get().getId();
         if (mesReferencia == null || mesReferencia.isBlank()) {
-            return despesaRepository.findAll();
+            return despesaRepository.findByUsuarioId(usuarioId);
         }
-        return despesaRepository.findByMesReferencia(mesReferencia);
+        return despesaRepository.findByMesReferenciaAndUsuarioId(mesReferencia, usuarioId);
     }
 
     public Despesa criar(DespesaRequest dados) {
+        Usuario usuario = UsuarioLogado.get();
         Despesa despesa = new Despesa();
-        preencherDespesa(despesa, dados);
+        despesa.setUsuario(usuario);
+        preencherDespesa(despesa, dados, usuario.getId());
         return despesaRepository.save(despesa);
     }
 
     public Despesa atualizar(Long id, DespesaRequest dados) {
-        Despesa despesa = despesaRepository.findById(id)
+        Long usuarioId = UsuarioLogado.get().getId();
+        Despesa despesa = despesaRepository.findByIdAndUsuarioId(id, usuarioId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Despesa não encontrada"));
-        preencherDespesa(despesa, dados);
+        preencherDespesa(despesa, dados, usuarioId);
         return despesaRepository.save(despesa);
     }
 
     public void remover(Long id) {
-        if (!despesaRepository.existsById(id)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Despesa não encontrada");
-        }
-        despesaRepository.deleteById(id);
+        Long usuarioId = UsuarioLogado.get().getId();
+        Despesa despesa = despesaRepository.findByIdAndUsuarioId(id, usuarioId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Despesa não encontrada"));
+        despesaRepository.delete(despesa);
     }
 
     public BalancoResponse calcularBalanco(String mesReferencia) {
-        List<Despesa> despesas = despesaRepository.findByMesReferencia(mesReferencia);
-        List<Pessoa> pessoas = pessoaRepository.findAll();
+        Long usuarioId = UsuarioLogado.get().getId();
+        List<Despesa> despesas = despesaRepository.findByMesReferenciaAndUsuarioId(mesReferencia, usuarioId);
+        List<Pessoa> pessoas = pessoaRepository.findByUsuarioId(usuarioId);
 
         BigDecimal totalGeral = BigDecimal.ZERO;
         for (Despesa despesa : despesas) {
@@ -99,18 +106,18 @@ public class DespesaService {
         return new BalancoResponse(mesReferencia, arredondar(totalGeral), saldos);
     }
 
-    private void preencherDespesa(Despesa despesa, DespesaRequest dados) {
+    private void preencherDespesa(Despesa despesa, DespesaRequest dados, Long usuarioId) {
         if (!dados.mesReferencia().matches("^(0[1-9]|1[0-2])/\\d{4}$")) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Use o formato MM/AAAA para o mês");
         }
 
-        Categoria categoria = categoriaRepository.findById(dados.categoriaId())
+        Categoria categoria = categoriaRepository.findByIdAndUsuarioId(dados.categoriaId(), usuarioId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Categoria não encontrada"));
 
-        Pessoa pagador = pessoaRepository.findById(dados.pagadorId())
+        Pessoa pagador = pessoaRepository.findByIdAndUsuarioId(dados.pagadorId(), usuarioId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pagador não encontrado"));
 
-        Pessoa participante = buscarParticipante(dados.pagadorId(), dados.participanteId());
+        Pessoa participante = buscarParticipante(dados.pagadorId(), dados.participanteId(), usuarioId);
 
         despesa.setDescricao(dados.descricao());
         despesa.setCategoria(categoria);
@@ -123,14 +130,14 @@ public class DespesaService {
         calcularRateio(despesa, dados);
     }
 
-    private Pessoa buscarParticipante(Long pagadorId, Long participanteId) {
+    private Pessoa buscarParticipante(Long pagadorId, Long participanteId, Long usuarioId) {
         if (participanteId == null) {
             return null;
         }
         if (participanteId.equals(pagadorId)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Pagador e participante não podem ser a mesma pessoa");
         }
-        return pessoaRepository.findById(participanteId)
+        return pessoaRepository.findByIdAndUsuarioId(participanteId, usuarioId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Participante não encontrado"));
     }
 

@@ -1,5 +1,6 @@
 package com.financas.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
 
@@ -60,6 +61,11 @@ public class Despesa {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private StatusDespesa status = StatusDespesa.PENDENTE;
+
+    @JsonIgnore
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "usuario_id", nullable = false)
+    private Usuario usuario;
 
     public Despesa() {
     }
@@ -158,5 +164,13 @@ public class Despesa {
 
     public void setStatus(StatusDespesa status) {
         this.status = status;
+    }
+
+    public Usuario getUsuario() {
+        return usuario;
+    }
+
+    public void setUsuario(Usuario usuario) {
+        this.usuario = usuario;
     }
 }
