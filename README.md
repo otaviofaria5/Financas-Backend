@@ -34,16 +34,17 @@ Na Engenharia de Software, a separação clara entre requisitos garante o alinha
 | RF08 | Atualização de Lançamentos (PUT) | Permitir a alteração de valores, percentuais, categoria e status de qualquer despesa cadastrada. |
 | RF09 | Remoção de Lançamentos (DELETE) | Permitir a exclusão de títulos lançados indevidamente. |
 | RF10 | Balanço de Fechamento do Mês | Demonstrar o total desembolsado por pessoa versus a cota de responsabilidade de cada um, apontando o saldo de fechamento. |
+| RF11 | Autenticação e Controle de Acesso | Permitir cadastro e login com e-mail e senha (JWT), isolando os dados por conta e restringindo rotas `/api/admin/**` ao perfil `ADMIN`. |
 
 ### 1.2. Requisitos Não Funcionais (RNF)
 
 | Código | Requisito Não Funcional | Descrição |
 | :--- | :--- | :--- |
-| RNF01 | Arquitetura RESTful em Camadas | Separação formal entre Controller, Service, Repository e Model para garantir baixo acoplamento e manutenção facilitada. |
-| RNF02 | Banco de Dados em Memória | Armazenamento relacional utilizando H2 Database em memória para agilidade de desenvolvimento e testes. |
-| RNF03 | Abstração com Spring Data JPA | Uso de Hibernate/JPA para facilitar futura portabilidade para outros bancos (PostgreSQL, MySQL). |
+| RNF01 | Arquitetura RESTful em Camadas | Separação formal entre Controller, Service, Repository, Model e Security para garantir baixo acoplamento e manutenção facilitada. |
+| RNF02 | Banco de Dados Relacional (PostgreSQL) | Persistência relacional utilizando PostgreSQL para armazenamento seguro e durável das tabelas do sistema. |
+| RNF03 | Abstração com Spring Data JPA | Uso de Hibernate/JPA para mapeamento objeto-relacional e manutenção simplificada de consultas. |
 | RNF04 | Validação de Entrada | Aplicação de regras de integridade com Jakarta Validation (proibição de valores monetários nulos ou negativos). |
-| RNF05 | Desempenho Operacional | Tempo de resposta para consultas e gravações inferior a 200 milissegundos. |
+| RNF05 | Segurança e Criptografia | Autenticação stateless via JWT (JSON Web Token), senhas criptografadas com BCrypt e credenciais gerenciadas via variáveis de ambiente (`.env`). |
 | RNF06 | Portabilidade de Build | Execução consistente em qualquer sistema operacional através do script Maven Wrapper integrado ao projeto. |
 
 ---
@@ -54,18 +55,31 @@ Na Engenharia de Software, a separação clara entre requisitos garante o alinha
 
 ```mermaid
 erDiagram
+    USUARIO ||--o{ PESSOA : "possui"
+    USUARIO ||--o{ CATEGORIA : "possui"
+    USUARIO ||--o{ DESPESA : "possui"
     PESSOA ||--o{ DESPESA : "realiza / participa"
     CATEGORIA ||--o{ DESPESA : "classifica"
+
+    USUARIO {
+        Long id PK
+        String nome
+        String email
+        String senha
+        String role
+    }
 
     PESSOA {
         Long id PK
         String nome
         String email
+        Long usuario_id FK
     }
 
     CATEGORIA {
         Long id PK
         String nome
+        Long usuario_id FK
     }
 
     DESPESA {
@@ -81,6 +95,7 @@ erDiagram
         BigDecimal valorPagador
         BigDecimal valorParticipante
         String status
+        Long usuario_id FK
     }
 ```
 
@@ -129,35 +144,54 @@ flowchart LR
 flowchart TD
     Cliente["Interface Web / Frontend"]
 
+    subgraph CamadaSeguranca ["Seguranca (Spring Security + JWT)"]
+        JwtFilter["JwtAuthFilter + SecurityConfig"]
+    end
+
     subgraph CamadaControladores ["Controladores REST"]
+        CtrlAuth["AuthController \n /api/auth"]
+        CtrlAdmin["AdminController \n /api/admin"]
         CtrlPessoa["PessoaController \n /api/pessoas"]
         CtrlCategoria["CategoriaController \n /api/categorias"]
         CtrlDespesa["DespesaController \n /api/despesas"]
     end
 
     subgraph CamadaServicos ["Servicos de Dominio"]
+        SrvAuth["AuthService"]
+        SrvAdmin["AdminService"]
         SrvPessoa["PessoaService"]
         SrvCategoria["CategoriaService"]
         SrvDespesa["DespesaService \n Calculos de rateio e balanco de fechamento"]
     end
 
     subgraph CamadaPersistencia ["Persistencia (Spring Data JPA)"]
+        RepoUsuario["UsuarioRepository"]
         RepoPessoa["PessoaRepository"]
         RepoCategoria["CategoriaRepository"]
         RepoDespesa["DespesaRepository"]
     end
 
-    BancoH2[("Banco de Dados H2 em Memoria \n Tabelas: PESSOAS, CATEGORIAS, DESPESAS")]
+    BancoPostgres[("Banco de Dados PostgreSQL \n Tabelas: USUARIOS, PESSOAS, CATEGORIAS, DESPESAS")]
 
-    Cliente <--> CamadaControladores
+    Cliente <--> CamadaSeguranca
+    CamadaSeguranca <--> CamadaControladores
     CamadaControladores <--> CamadaServicos
     CamadaServicos <--> CamadaPersistencia
-    CamadaPersistencia <--> BancoH2
+    CamadaPersistencia <--> BancoPostgres
 ```
 
 ---
 
 ## 3. Estrutura do Banco de Dados Relacional
+
+### Tabela: `usuarios`
+| Campo | Tipo | Descrição | Exemplo |
+| :--- | :--- | :--- | :--- |
+| `id` | `Long` | Chave primária autoincremento | `1` |
+| `nome` | `String` | Nome do titular da conta | `"Helena Colucci"` |
+| `email` | `String` | E-mail único utilizado no login | `"helena@email.com"` |
+| `senha` | `String` | Senha criptografada com BCrypt | `"$2a$10$..."` |
+| `role` | `String` | Perfil de acesso (`USER` ou `ADMIN`) | `"ADMIN"` |
 
 ### Tabela: `pessoas`
 | Campo | Tipo | Descrição | Exemplo |
@@ -165,12 +199,14 @@ flowchart TD
 | `id` | `Long` | Chave primária autoincremento | `1` |
 | `nome` | `String` | Nome do integrante financeiro | `"Helena Colucci"` |
 | `email` | `String` | Endereço eletrônico de contato (opcional) | `"helena@email.com"` |
+| `usuario_id` | `Long (FK)` | Dono do registro (isolamento por conta) | `1` |
 
 ### Tabela: `categorias`
 | Campo | Tipo | Descrição | Exemplo |
 | :--- | :--- | :--- | :--- |
 | `id` | `Long` | Chave primária autoincremento | `1` |
 | `nome` | `String` | Nome da categoria | `"Aluguel"`, `"Viagem"`, `"Combustível"` |
+| `usuario_id` | `Long (FK)` | Dono do registro (isolamento por conta) | `1` |
 
 ### Tabela: `despesas`
 | Campo | Tipo | Descrição | Exemplo |
@@ -187,6 +223,7 @@ flowchart TD
 | `valorPagador` | `BigDecimal` | Montante devido pelo pagador | `150.00` |
 | `valorParticipante` | `BigDecimal` | Montante devido pelo participante | `150.00` |
 | `status` | `String` | Situação da conta | `"PAGO"`, `"PENDENTE"` |
+| `usuario_id` | `Long (FK)` | Dono do registro (isolamento por conta) | `1` |
 
 ---
 
@@ -194,35 +231,88 @@ flowchart TD
 
 Base URL: `http://localhost:8080/api`
 
-### 4.1. Recursos de Participantes (`/pessoas`)
+> **Autenticação:** todas as rotas abaixo (exceto `/auth/**`) exigem o header `Authorization: Bearer <token>`.
+
+### 4.1. Autenticação (`/auth`) — Público
 | Método | Endpoint | Descrição |
 | :--- | :--- | :--- |
-| `GET` | `/pessoas` | Lista os participantes registrados |
+| `POST` | `/auth/register` | Cria uma nova conta com nome, e-mail e senha (criptografada com BCrypt) e retorna o token JWT |
+| `POST` | `/auth/login` | Autentica com e-mail e senha e retorna o token JWT e o perfil (`USER` ou `ADMIN`) |
+
+### 4.2. Recursos de Participantes (`/pessoas`)
+| Método | Endpoint | Descrição |
+| :--- | :--- | :--- |
+| `GET` | `/pessoas` | Lista os participantes registrados da conta logada |
 | `POST` | `/pessoas` | Registra um participante |
 | `PUT` | `/pessoas/{id}` | Atualiza informações de um participante |
 | `DELETE` | `/pessoas/{id}` | Remove um participante |
 
-### 4.2. Recursos de Categorias (`/categorias`)
+### 4.3. Recursos de Categorias (`/categorias`)
 | Método | Endpoint | Descrição |
 | :--- | :--- | :--- |
-| `GET` | `/categorias` | Lista as categorias cadastradas |
+| `GET` | `/categorias` | Lista as categorias cadastradas da conta logada |
 | `POST` | `/categorias` | Cadastra nova categoria personalizada (Viagem, Combustível, etc.) |
 | `DELETE` | `/categorias/{id}` | Remove uma categoria sem vínculos ativos |
 
-### 4.3. Recursos de Despesas (`/despesas`)
+### 4.4. Recursos de Despesas (`/despesas`)
 | Método | Endpoint | Descrição |
 | :--- | :--- | :--- |
-| `GET` | `/despesas?mes=10/2026` | Lista todas as contas do mês com a divisão aplicada |
+| `GET` | `/despesas?mes=10/2026` | Lista todas as contas do mês (ou todas, se `mes` não for informado) |
 | `GET` | `/despesas/balanco?mes=10/2026` | Retorna o balanço consolidado e o saldo de fechamento entre as partes |
 | `POST` | `/despesas` | Cadastra despesa com pagador e percentuais definidos |
 | `PUT` | `/despesas/{id}` | Atualiza qualquer informação da despesa cadastrada |
 | `DELETE` | `/despesas/{id}` | Remove uma despesa |
 
+### 4.5. Administração (`/admin`) — Exclusivo `ADMIN`
+| Método | Endpoint | Descrição |
+| :--- | :--- | :--- |
+| `GET` | `/admin/resumo` | Retorna totais gerais do sistema (usuários, pessoas, categorias e despesas) |
+| `GET` | `/admin/usuarios` | Lista todas as contas cadastradas |
+| `PATCH` | `/admin/usuarios/{id}/role?role=ADMIN` | Altera o perfil de um usuário (`USER` ou `ADMIN`) |
+| `DELETE` | `/admin/usuarios/{id}` | Remove uma conta e todos os dados vinculados a ela |
+
 ---
 
 ## 5. Exemplos de Payloads (JSON)
 
-### 5.1. Cadastro de Categoria Personalizada (`POST /categorias`)
+### 5.1. Cadastro de Usuário (`POST /auth/register`)
+Requisição:
+```json
+{
+  "nome": "Helena Colucci",
+  "email": "helena@email.com",
+  "senha": "1234"
+}
+```
+Resposta (201 Created):
+```json
+{
+  "token": "eyJhbGciOiJIUzI1NiJ9...",
+  "nome": "Helena Colucci",
+  "email": "helena@email.com",
+  "role": "ADMIN"
+}
+```
+
+### 5.2. Login (`POST /auth/login`)
+Requisição:
+```json
+{
+  "email": "helena@email.com",
+  "senha": "1234"
+}
+```
+Resposta (200 OK):
+```json
+{
+  "token": "eyJhbGciOiJIUzI1NiJ9...",
+  "nome": "Helena Colucci",
+  "email": "helena@email.com",
+  "role": "ADMIN"
+}
+```
+
+### 5.3. Cadastro de Categoria Personalizada (`POST /categorias`)
 Requisição:
 ```json
 {
@@ -237,7 +327,7 @@ Resposta (201 Created):
 }
 ```
 
-### 5.2. Cadastro de Participante (`POST /pessoas`)
+### 5.4. Cadastro de Participante (`POST /pessoas`)
 Requisição:
 ```json
 {
@@ -254,7 +344,7 @@ Resposta (201 Created):
 }
 ```
 
-### 5.3. Cadastro de Despesa Compartilhada (`POST /despesas`)
+### 5.5. Cadastro de Despesa Compartilhada (`POST /despesas`)
 Requisição:
 ```json
 {
@@ -294,19 +384,28 @@ Resposta (201 Created):
 }
 ```
 
-### 5.4. Consulta de Balanço de Fechamento (`GET /despesas/balanco?mes=10/2026`)
+### 5.6. Consulta de Balanço de Fechamento (`GET /despesas/balanco?mes=10/2026`)
 Resposta:
 ```json
 {
   "mesReferencia": "10/2026",
   "totalGeral": 4800.00,
-  "totalDevidoHelena": 2650.00,
-  "totalPagoHelena": 3000.00,
-  "totalDevidoOtavio": 2150.00,
-  "totalPagoOtavio": 1800.00,
-  "saldoDevedor": "Otavio Faria",
-  "saldoCredor": "Helena Colucci",
-  "diferencaFechamento": 350.00
+  "saldos": [
+    {
+      "pessoaId": 1,
+      "nome": "Helena Colucci",
+      "totalPago": 3000.00,
+      "totalDevido": 2650.00,
+      "saldo": 350.00
+    },
+    {
+      "pessoaId": 2,
+      "nome": "Otavio Faria",
+      "totalPago": 1800.00,
+      "totalDevido": 2150.00,
+      "saldo": -350.00
+    }
+  ]
 }
 ```
 
@@ -388,8 +487,19 @@ Resposta:
 
 ### 7.1. Requisitos de Ambiente
 * Java Development Kit (JDK) versão 25
+* PostgreSQL com o banco `financas` criado
 
-### 7.2. Inicialização do Servidor
+### 7.2. Variáveis de Ambiente (`.env`)
+Crie um arquivo `.env` na raiz do projeto (baseado no `.env.example`):
+```properties
+DB_NAME=financas
+DB_USERNAME=postgres
+DB_PASSWORD=sua_senha_aqui
+JWT_SECRET=sua_chave_secreta_com_32_caracteres_aqui
+ADMIN_EMAIL=seu_email_admin@email.com
+```
+
+### 7.3. Inicialização do Servidor
 No diretório raiz do projeto, execute:
 ```powershell
 .\mvnw.cmd spring-boot:run
@@ -397,9 +507,6 @@ No diretório raiz do projeto, execute:
 
 A API estará disponível em: `http://localhost:8080/api`
 
-### 7.3. Acesso ao Console do Banco de Dados H2
-* URL do Console: `http://localhost:8080/h2-console`
-* Driver Class: `org.h2.Driver`
-* JDBC URL: `jdbc:h2:mem:financasdb`
-* User Name: `sa`
-* Password: (deixar vazio)
+### 7.4. Documentação e Testes via Swagger UI
+* URL do Swagger: `http://localhost:8080/swagger-ui/index.html`
+* Cadastre ou faça login em `/api/auth/register` ou `/api/auth/login`, copie o `token` retornado e clique no botão **Authorize** no topo da página para testar as rotas protegidas.
