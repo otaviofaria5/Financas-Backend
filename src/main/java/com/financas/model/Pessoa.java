@@ -11,6 +11,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 
 @Entity
 @Table(name = "pessoas")
@@ -25,6 +26,7 @@ public class Pessoa {
     private String nome;
 
     @Email(message = "E-mail inválido")
+    @Pattern(regexp = "^[^@\\s]+@[^@\\s]+\\.[^@\\s]{2,}$", message = "Informe um e-mail válido (ex.: nome@email.com)")
     private String email;
 
     @JsonIgnore

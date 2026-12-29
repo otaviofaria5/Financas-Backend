@@ -11,6 +11,9 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+
+import java.math.BigDecimal;
 
 @Entity
 @Table(name = "usuarios")
@@ -26,6 +29,7 @@ public class Usuario {
 
     @NotBlank(message = "O e-mail é obrigatório")
     @Email(message = "E-mail inválido")
+    @Pattern(regexp = "^[^@\\s]+@[^@\\s]+\\.[^@\\s]{2,}$", message = "Informe um e-mail válido (ex.: nome@email.com)")
     @Column(nullable = false, unique = true)
     private String email;
 
@@ -36,6 +40,12 @@ public class Usuario {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Role role = Role.USER;
+
+    @Column(precision = 12, scale = 2)
+    private BigDecimal salarioMensal;
+
+    @Column(precision = 12, scale = 2)
+    private BigDecimal limiteMensal;
 
     public Usuario() {
     }
@@ -78,5 +88,21 @@ public class Usuario {
 
     public void setRole(Role role) {
         this.role = role;
+    }
+
+    public BigDecimal getSalarioMensal() {
+        return salarioMensal;
+    }
+
+    public void setSalarioMensal(BigDecimal salarioMensal) {
+        this.salarioMensal = salarioMensal;
+    }
+
+    public BigDecimal getLimiteMensal() {
+        return limiteMensal;
+    }
+
+    public void setLimiteMensal(BigDecimal limiteMensal) {
+        this.limiteMensal = limiteMensal;
     }
 }
