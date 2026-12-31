@@ -27,6 +27,11 @@ public class DespesaController {
         return despesaService.listar(mes);
     }
 
+    @GetMapping("/compartilhadas")
+    public List<Despesa> listarCompartilhadas(@RequestParam(required = false) String mes) {
+        return despesaService.listarCompartilhadas(mes);
+    }
+
     @GetMapping("/balanco")
     public BalancoResponse balanco(@RequestParam String mes) {
         return despesaService.calcularBalanco(mes);
@@ -41,6 +46,11 @@ public class DespesaController {
     @PutMapping("/{id}")
     public Despesa atualizar(@PathVariable Long id, @Valid @RequestBody DespesaRequest request) {
         return despesaService.atualizar(id, request);
+    }
+
+    @PatchMapping("/{id}/status")
+    public Despesa alterarStatus(@PathVariable Long id, @RequestParam String status) {
+        return despesaService.alterarStatus(id, status);
     }
 
     @DeleteMapping("/{id}")

@@ -46,6 +46,33 @@ public class DespesaService {
         return despesaRepository.findByMesReferenciaAndUsuarioId(mesReferencia, usuarioId);
     }
 
+    public List<Despesa> listarCompartilhadas(String mesReferencia) {
+        Usuario usuario = UsuarioLogado.get();
+        String mes = (mesReferencia == null || mesReferencia.isBlank()) ? null : mesReferencia;
+        return despesaRepository.buscarCompartilhadasComigo(usuario.getEmail(), usuario.getId(), mes);
+    }
+
+    public Despesa alterarStatus(Long id, String status) {
+        Usuario usuario = UsuarioLogado.get();
+        Despesa despesa = despesaRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Despesa não encontrada"));
+
+        boolean ehDono = despesa.getUsuario().getId().equals(usuario.getId());
+        boolean ehPagadorPorEmail = despesa.getPagador() != null
+                && despesa.getPagador().getEmail() != null
+                && despesa.getPagador().getEmail().equalsIgnoreCase(usuario.getEmail());
+        boolean ehParticipantePorEmail = despesa.getParticipante() != null
+                && despesa.getParticipante().getEmail() != null
+                && despesa.getParticipante().getEmail().equalsIgnoreCase(usuario.getEmail());
+
+        if (!ehDono && !ehPagadorPorEmail && !ehParticipantePorEmail) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Despesa não encontrada");
+        }
+
+        despesa.setStatus(converterStatus(status));
+        return despesaRepository.save(despesa);
+    }
+
     public Despesa criar(DespesaRequest dados) {
         Usuario usuario = UsuarioLogado.get();
         Despesa despesa = new Despesa();
